@@ -96,6 +96,7 @@
             stopTimer = null;
         }
         if (currentAudio) {
+            currentAudio.__stopped = true;
             currentAudio.pause();
             currentAudio.src = '';
             currentAudio = null;
@@ -133,6 +134,7 @@
         audio.addEventListener('canplay', markStarted);
 
         audio.addEventListener('error', function () {
+            if (audio.__stopped || !audio.src || audio.src === window.location.href) { return; }
             btn.disabled = false;
             if (window.App) { App.toast('Gagal memutar audio. Cek file di storage/audio.', 'danger'); }
             if (currentAudio === audio) { stopPreview(); }

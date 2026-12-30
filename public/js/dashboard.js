@@ -6,7 +6,14 @@
 
   let lastBellKey = null;
   const LS_BELL_KEY = 'bel_sekolah_last_bell_key';
-  const todayKey = () => new Date().toDateString();
+  const todayKey = () => {
+    if (typeof App !== 'undefined' && App && typeof App.wallClock === 'function') {
+      const c = App.wallClock(TIMEZONE);
+      const p = (n) => String(n).padStart(2, '0');
+      return `${c.y}-${p(c.M)}-${p(c.d)}`;
+    }
+    return new Date().toDateString();
+  };
 
   const loadLastBellKey = () => {
     try {
@@ -212,7 +219,19 @@
           try { audio.currentTime = 0; audio.play().catch(() => {}); } catch (e) {}
         }
       };
-      audio.play().catch(e => console.error('Audio play error:', e));
+      audio.play().catch(e => {
+        console.error('Audio play error:', e);
+        if (e && e.name === 'NotAllowedError') {
+          // Autoplay diblokir browser: coba lagi saat ada interaksi pertama
+          const retry = () => {
+            document.removeEventListener('pointerdown', retry);
+            document.removeEventListener('keydown', retry);
+            if (!done) audio.play().catch(() => {});
+          };
+          document.addEventListener('pointerdown', retry, { once: true });
+          document.addEventListener('keydown', retry, { once: true });
+        }
+      });
       audio.addEventListener('ended', keepLooping);
       audio.addEventListener('pause', () => { if (!done && Date.now() < endAt) keepLooping(); });
       audio.addEventListener('error', () => finish());
@@ -248,7 +267,7 @@
       if (!Array.isArray(schedules) || schedules.length === 0) return;
 
       const ids = schedules.map(s => s.id).sort().join('-');
-      const bellKey = todayKey() + '|' + (schedules[0]?.time || '') + '-' + ids;
+      const bellKey = (data.date || todayKey()) + '|' + (data.time || '') + '|' + ids;
       if (bellKey === lastBellKey) return;
 
       persistLastBellKey(bellKey);
@@ -400,11 +419,26 @@
     return Number.isFinite(n) ? n : 0;
   };
 
+  const unlockAudio = () => {
+    try {
+      if (window.__bellAudioUnlocked) return;
+      const a = new Audio(BASE_URL + '/storage/audio/bell-default.wav');
+      a.volume = 0;
+      a.play().then(() => { window.__bellAudioUnlocked = true; try { a.pause(); } catch (e) {} })
+        .catch(() => {});
+    } catch (e) {}
+  };
+
   const init = () => {
     loadLastBellKey();
     updateClock();
     updateNextBellDisplay();
     updateJadwalStatus();
+
+    unlockAudio();
+    ['pointerdown', 'keydown', 'touchstart'].forEach(ev =>
+      document.addEventListener(ev, unlockAudio, { once: true, passive: true })
+    );
 
     setInterval(tick, 1000);
     setInterval(checkBell, 5000);

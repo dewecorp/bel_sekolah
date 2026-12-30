@@ -54,14 +54,19 @@ class BellController extends Controller
             return;
         }
 
-        // Cek jadwal match waktu sekarang
+        // Cek jadwal yang waktunya sudah tiba (window 60 dtk, bukan hanya H:i persis)
         $schedules = (new Schedule())->getDaySchedules($dayName);
 
-        $matched = array_values(array_filter($schedules, fn($s) => $s['time'] === $time));
+        $nowTs = strtotime($today . ' ' . $time . ':00');
+        $matched = array_values(array_filter($schedules, function ($s) use ($nowTs) {
+            $ts = strtotime($s['time'] . ':00');
+            return $ts !== false && $nowTs >= $ts && $nowTs - $ts < 60;
+        }));
 
         $this->json([
             'active'  => true,
             'holiday' => false,
+            'date'    => $today,
             'time'    => $time,
             'schedules' => $matched,
         ]);

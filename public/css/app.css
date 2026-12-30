@@ -758,7 +758,7 @@ html[data-theme="dark"] .cs-opt.sel { background: var(--primary) !important; col
 .sidebar-footer #logoutBtn { color: #fecaca; }
 .sidebar-footer #logoutBtn:hover { background: rgba(252, 165, 165, 0.18); color: #fff; }
 
-.main-wrapper { flex: 1; margin-left: 288px; min-height: 100vh; display: flex; flex-direction: column; }
+.main-wrapper { flex: 1; min-width: 0; margin-left: 288px; min-height: 100vh; display: flex; flex-direction: column; }
 .topbar {
   background: rgba(255,255,255,0.82);
   backdrop-filter: blur(14px);
@@ -1012,8 +1012,8 @@ input[type="range"] {
 
 /* ============ RESPONSIVE ============ */
 @media (max-width: 1024px) {
-  .grid-4 { grid-template-columns: repeat(2, 1fr); }
-  .grid-3 { grid-template-columns: repeat(2, 1fr); }
+  .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (max-width: 768px) {

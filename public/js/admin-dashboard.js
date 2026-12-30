@@ -2,8 +2,10 @@
   const DAY_NAMES = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
   const MONTH_NAMES = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
-  const BASE_URL = (typeof window.BASE_URL !== 'undefined' ? window.BASE_URL : '/');
-  const LS_BELL_KEY = 'bel_admin_last';
+  const BASE_URL = (typeof window.BASE_URL !== 'undefined' && window.BASE_URL)
+    ? window.BASE_URL
+    : ((document.querySelector('meta[name="base-url"]') || {}).content || location.origin);
+  const LS_BELL_KEY = 'bel_sekolah_last_bell_key';
 
   const BOOT_EL = document.getElementById('adminData');
   const ADMIN_BOOT = BOOT_EL ? JSON.parse(BOOT_EL.dataset.json || '{}') : {};
@@ -23,7 +25,14 @@
     return div.innerHTML;
   };
 
-  const todayKey = () => new Date().toDateString();
+  const todayKey = () => {
+    if (typeof App !== 'undefined' && App && typeof App.wallClock === 'function') {
+      const c = App.wallClock(TIMEZONE);
+      const p = (n) => String(n).padStart(2, '0');
+      return `${c.y}-${p(c.M)}-${p(c.d)}`;
+    }
+    return new Date().toDateString();
+  };
 
   const loadLastBellKey = () => {
     try {
@@ -235,7 +244,18 @@
 
       setPlayingStatus('BERBUNYI', 'animate-bell');
 
-      audio.play().catch(e => console.error('Admin audio play error:', e));
+      audio.play().catch(e => {
+        console.error('Admin audio play error:', e);
+        if (e && e.name === 'NotAllowedError') {
+          const retry = () => {
+            document.removeEventListener('pointerdown', retry);
+            document.removeEventListener('keydown', retry);
+            if (!cleaned) audio.play().catch(() => {});
+          };
+          document.addEventListener('pointerdown', retry, { once: true });
+          document.addEventListener('keydown', retry, { once: true });
+        }
+      });
 
       let cleaned = false;
       const cleanup = () => {
@@ -386,6 +406,16 @@
     }
   };
 
+  const unlockAudio = () => {
+    try {
+      if (window.__bellAudioUnlocked) return;
+      const a = new Audio(BASE_URL + '/storage/audio/bell-default.wav');
+      a.volume = 0;
+      a.play().then(() => { window.__bellAudioUnlocked = true; try { a.pause(); } catch (e) {} })
+        .catch(() => {});
+    } catch (e) {}
+  };
+
   const init = () => {
     loadLastBellKey();
     tick();
@@ -393,6 +423,11 @@
     updateNextBellDisplay();
 
     loadToday();
+
+    unlockAudio();
+    ['pointerdown', 'keydown', 'touchstart'].forEach(ev =>
+      document.addEventListener(ev, unlockAudio, { once: true, passive: true })
+    );
 
     setInterval(tick, 1000);
     setInterval(checkBell, 5000);
