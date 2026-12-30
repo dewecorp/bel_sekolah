@@ -113,15 +113,28 @@ REM Try 7-Zip first (most reliable on Windows)
 if exist "C:\Program Files\7-Zip\7z.exe" (
     echo Creating backup with 7-Zip...
     "C:\Program Files\7-Zip\7z.exe" a -tzip "%BACKUP_FILE%" * -x@exclude.zlist
-) else (
-    echo Trying PowerShell...
-    powershell -NoProfile -Command "Compress-Archive -Path * -DestinationPath '%BACKUP_FILE%' -Force -CompressionLevel Optimal -Exclude '*.bat','*.zip','.git*','node_modules*','vendor*','.env*','*.log','*.tmp','*.cache','Thumbs.db','desktop.ini'"
-    if errorlevel 1 (
-        echo ERROR: Neither 7-Zip nor PowerShell could be used.
-        pause
-        exit /b 1
-    )
+    goto :backup_done
 )
+
+REM Fallback 1: tar.exe (bsdtar, built-in Windows 10+) - supports --exclude
+where tar.exe >nul 2>nul
+if not errorlevel 1 (
+    echo Creating backup with tar.exe...
+    tar.exe -a -c -f "%BACKUP_FILE%" --exclude="*.bat" --exclude="*.zip" --exclude=".git" --exclude="node_modules" --exclude="vendor" --exclude=".env*" --exclude="*.log" --exclude="*.tmp" --exclude="*.cache" --exclude="Thumbs.db" --exclude="desktop.ini" .
+    if not errorlevel 1 goto :backup_done
+    echo tar.exe failed, trying PowerShell...
+)
+
+REM Fallback 2: PowerShell (Compress-Archive has no -Exclude in PS 5.1)
+echo Trying PowerShell...
+powershell -NoProfile -Command "$ex = @('*.bat','*.zip','.git','node_modules','vendor','.env*','*.log','*.tmp','*.cache','Thumbs.db','desktop.ini'); Get-ChildItem -Force | Where-Object { $n = $_.Name; $ex | Where-Object { $n -like $_ } | Measure-Object | Select-Object -ExpandProperty Count -eq 0 } | Compress-Archive -DestinationPath '%BACKUP_FILE%' -Force -CompressionLevel Optimal"
+if errorlevel 1 (
+    echo ERROR: Neither 7-Zip, tar.exe nor PowerShell could be used.
+    pause
+    exit /b 1
+)
+
+:backup_done
 
 if exist "%BACKUP_FILE%" (
     for %%F in ("%BACKUP_FILE%") do set BACKUP_SIZE=%%~zF
