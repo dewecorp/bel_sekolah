@@ -1,5 +1,7 @@
 *.bat
 *.zip
+*.sql
+*.ps1
 .git
 node_modules
 vendor
